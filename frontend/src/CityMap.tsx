@@ -34,9 +34,12 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
  useEffect(()=>{
   if(!container.current)return;
   let map:maplibregl.Map;
-  try{map=new maplibregl.Map({container:container.current,style:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#f1f3ed'}}]},center:[100.62,13.78],zoom:9.5,attributionControl:false});}
+  try{map=new maplibregl.Map({container:container.current,style:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#f1f3ed'}}]},center:[100.62,13.78],zoom:9.5,minZoom:8.5,maxZoom:16,maxBounds:[[100.25,13.40],[101.04,14.05]],renderWorldCopies:false,attributionControl:false});}
   catch{setError('อุปกรณ์นี้ไม่รองรับแผนที่ WebGL ใช้ตารางรายเขตด้านล่างแทนได้');return;}
   mapRef.current=map;
+  const applyTheme=()=>{if(!map.isStyleLoaded())return;const dark=document.documentElement.dataset.theme==='dark';map.setPaintProperty('background','background-color',dark?'#14231d':'#f1f3ed');if(map.getLayer('district-line'))map.setPaintProperty('district-line','line-color',dark?'#23392f':'#fff');};
+  const themeObserver=new MutationObserver(applyTheme);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  map.on('load',applyTheme);
   map.on('movestart',()=>{setHover(null);if(container.current)delete container.current.dataset.renderedDistricts;});
   map.on('error',e=>{if('sourceId' in e&&e.sourceId==='river'){setContextError(true);return;}setError('โหลดแผนที่ไม่สำเร็จ กรุณาโหลดหน้าใหม่ หรือใช้ตารางรายเขต');});
   map.on('idle',()=>{if(container.current&&map.getLayer('district-fill')){container.current.dataset.renderedDistricts=String(new Set(map.queryRenderedFeatures({layers:['district-fill']}).map(f=>f.properties?.district_code)).size);container.current.dataset.renderedLabels=String(map.queryRenderedFeatures({layers:['district-labels']}).length);container.current.dataset.renderedRiver=String(map.queryRenderedFeatures({layers:['river-line']}).length);container.current.dataset.zoom=String(map.getZoom());}});
@@ -65,7 +68,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
   map.on('click',e=>{if(!map.getLayer('district-3d')||map.queryRenderedFeatures(e.point,{layers:['point-circles']}).length)return;setHover(null);const code=districtAt(e.point);if(code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)))latest.current.onSelect(code);});
   map.on('click','point-circles',e=>{const f=e.features?.[0];if(!f)return;const node=document.createElement('div');node.textContent=f.properties?.name;popupRef.current?.remove();popupRef.current=new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(node).addTo(map);});
   const resize=new ResizeObserver(()=>map.resize());resize.observe(container.current);
-  return()=>{resize.disconnect();map.remove();mapRef.current=null;};
+  return()=>{themeObserver.disconnect();resize.disconnect();map.remove();mapRef.current=null;};
  },[geometry]);
  useEffect(()=>{const map=mapRef.current;if(!ready||!map)return;
   const mapped={...geometry,features:geometry.features.map(f=>({...f,properties:{...f.properties,value:rows.find(r=>r.district_code===f.properties?.district_code)?.[metric.id]??null}}))};
