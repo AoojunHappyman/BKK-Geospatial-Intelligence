@@ -1,3 +1,4 @@
+import {TrainFront,Users,Building2,Check} from 'lucide-react';
 import {useState,useRef,useEffect} from 'react';
 import {CityMap} from './CityMap';
 import {useFlow,CompareButton,Link} from './ExploreFlow';
@@ -7,6 +8,11 @@ const filters=[
  {key:'maxDensity',field:'population_density',label:'ความหนาแน่นสูงสุด',unit:'คน/ตร.กม.',max:true,options:[2000,5000,10000,15000,20000]},
  {key:'minStations',field:'transit_station_count',label:'สถานีรถไฟฟ้าขั้นต่ำ',unit:'รายการแยกตามสาย',max:false,options:[1,3,5,10]},
  {key:'minHealthcare',field:'healthcare_facility_count',label:'ศูนย์สุขภาพขั้นต่ำ',unit:'แห่ง',max:false,options:[1,2,3,5]},
+] as const;
+const preferences=[
+ {key:'minStations',value:'1',title:'อยากมีรถไฟฟ้าในเขต',description:'มีสถานีอย่างน้อย 1 รายการแยกตามสาย',Icon:TrainFront},
+ {key:'maxDensity',value:'5000',title:'อยากอยู่เขตไม่หนาแน่น',description:'ความหนาแน่นไม่เกิน 5,000 คน/ตร.กม.',Icon:Users},
+ {key:'minHealthcare',value:'1',title:'อยากมีศูนย์สุขภาพ',description:'มีศูนย์บริการสาธารณสุขอย่างน้อย 1 แห่ง',Icon:Building2},
 ] as const;
 export function DistrictFinder({rows,metrics,geometry,datasets}:{rows:District[];metrics:Metric[];geometry:GeoData;datasets:Dataset[]}){
  const {params,update}=useFlow();
@@ -27,16 +33,23 @@ export function DistrictFinder({rows,metrics,geometry,datasets}:{rows:District[]
  const matches=invalid?[]:rows.filter(row=>active.every(f=>passes(row,f))).sort((a,b)=>a.district_code.localeCompare(b.district_code));
  const metric=metrics.find(m=>m.id==='population_density')!;
  const relax=active.map(f=>({...f,count:rows.filter(row=>active.filter(other=>other.key!==f.key).every(other=>passes(row,other))).length})).sort((a,b)=>b.count-a.count);
- return <><div className="heading"><div><div className="eyebrow">FIND YOUR DISTRICT</div><h1>ค้นหาเขตที่เหมาะกับคุณ</h1><p>เลือกตัวเลือกที่ต้องการ ผลลัพธ์และแผนที่จะอัปเดตทันที</p></div></div>
+ return <><div className="heading"><div><div className="eyebrow">FIND YOUR DISTRICT</div><h1>ค้นหาเขตที่เหมาะกับคุณ</h1><p>เริ่มจากสิ่งที่คุณต้องการ เลือกได้หลายข้อ แล้วปรับเกณฑ์ให้เหมาะกับคุณ</p></div></div>
+ <section className="finder-preferences" aria-label="เลือกตามความต้องการ">{preferences.map(({key,value,title,description,Icon})=>{
+ const chosen=params.get(key)===value;
+ return <button key={key} className="finder-preference" aria-pressed={chosen} onClick={()=>update({[key]:chosen?null:value,district:null})}><span className="finder-preference-top"><Icon size={22}/><span className="finder-preference-check" aria-hidden="true">{chosen?<Check size={16}/>: '+'}</span></span><strong>{title}</strong><small>{description}</small></button>;
+ })}</section>
+ <p className="finder-preference-note">ปุ่มใช้เกณฑ์เริ่มต้นเพื่อช่วยค้นหา สามารถปรับตัวเลขได้ด้านล่าง · จำนวนสถานีในเขตไม่ได้บอกระยะเดินจากที่พัก</p>
+ <section className="finder-summary" aria-label="สรุปผลการค้นหา">
+ <div><span className="eyebrow">YOUR MATCHES</span><h2 role="status">{invalid?'ตรวจสอบเงื่อนไขอีกครั้ง':<>พบ <strong>{matches.length}</strong> เขต{active.length?'ที่ตรงกับคุณ':'ให้สำรวจ'}</>}</h2><p>{active.length?`ผ่านครบ ${active.length} เงื่อนไข จากทั้งหมด ${rows.length} เขต`:'เลือกเงื่อนไขเพื่อค้นหาเขตที่ตรงกับความต้องการ'} · เรียงตามรหัสเขต</p></div>
+ <div className="finder-chips">{criteria.filter(f=>f.raw!=='').map(f=><button key={f.key} aria-label={'ลบเงื่อนไข'+f.label} onClick={()=>update({[f.key]:null,district:null})}>{f.label} {f.value===null?'ค่าไม่ถูกต้อง':format(f.value,2)} {f.unit}<span aria-hidden="true">×</span></button>)}</div>
+ </section>
+ <details className="finder-refine"><summary>ปรับเกณฑ์เพิ่มเติม <span>เลือกค่าตัวเลขเองหรือล้างเงื่อนไข</span></summary>
  <section className="panel finder-filters" aria-label="เงื่อนไขค้นหาเขต">{criteria.map(f=><label key={f.key}>{f.label}<select value={f.raw} onChange={e=>update({[f.key]:e.target.value,district:null})}>
  <option value="">ไม่จำกัด</option>
  {f.raw!==''&&!f.options.some(n=>String(n)===f.raw)&&<option value={f.raw}>{f.value===null?'ค่าจากลิงก์ไม่ถูกต้อง':`${f.max?'ไม่เกิน':'อย่างน้อย'} ${format(f.value,2)} (จากลิงก์)`}</option>}
  {f.options.map(n=><option key={n} value={String(n)}>{f.max?'ไม่เกิน':'อย่างน้อย'} {format(n)}</option>)}
  </select><small>{f.unit}</small></label>)}<button onClick={()=>update({maxDensity:null,minStations:null,minHealthcare:null,district:null})}>ล้างเงื่อนไข</button></section>
- <section className="finder-summary" aria-label="สรุปผลการค้นหา">
- <div><span className="eyebrow">YOUR MATCHES</span><h2 role="status">{invalid?'ตรวจสอบเงื่อนไขอีกครั้ง':<>พบ <strong>{matches.length}</strong> เขต{active.length?'ที่ตรงกับคุณ':'ให้สำรวจ'}</>}</h2><p>{active.length?`ผ่านครบ ${active.length} เงื่อนไข จากทั้งหมด ${rows.length} เขต`:'เลือกเงื่อนไขเพื่อค้นหาเขตที่ตรงกับความต้องการ'} · เรียงตามรหัสเขต</p></div>
- <div className="finder-chips">{criteria.filter(f=>f.raw!=='').map(f=><button key={f.key} aria-label={'ลบเงื่อนไข'+f.label} onClick={()=>update({[f.key]:null,district:null})}>{f.label} {f.value===null?'ค่าไม่ถูกต้อง':format(f.value,2)} {f.unit}<span aria-hidden="true">×</span></button>)}</div>
- </section>
+ </details>
  {invalid?<p role="alert">เงื่อนไขจากลิงก์ไม่ถูกต้อง กรุณาเลือกตัวเลือกใหม่หรือล้างเงื่อนไข</p>:<>
  <div className="finder-view-switch" role="group" aria-label="มุมมองผลลัพธ์"><button aria-pressed={view==='list'} onClick={()=>setView('list')}>รายการ ({matches.length})</button><button aria-pressed={view==='map'} onClick={()=>setView('map')}>แผนที่</button></div>
  <div className="finder-workbench" data-view={view}>
