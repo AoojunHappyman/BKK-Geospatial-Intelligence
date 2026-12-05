@@ -12,6 +12,6 @@
   },
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },
-    { "source": "/((?!api(?:/|$)|assets/|context/|licenses/).*)", "destination": "/index.html" }
+    { "source": "/((?!api(?:/|$)|assets/|context/|licenses/|favicon[.]svg$).*)", "destination": "/index.html" }
   ]
 }
