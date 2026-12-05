@@ -1,4 +1,6 @@
-import {useFlow,ExploreMap,CompareButton,Link} from './ExploreFlow';
+import {useState,useRef,useEffect} from 'react';
+import {CityMap} from './CityMap';
+import {useFlow,CompareButton,Link} from './ExploreFlow';
 import {format} from './types';
 import type {District,Metric,GeoData,Dataset} from './types';
 const filters=[
@@ -8,6 +10,16 @@ const filters=[
 ] as const;
 export function DistrictFinder({rows,metrics,geometry,datasets}:{rows:District[];metrics:Metric[];geometry:GeoData;datasets:Dataset[]}){
  const {params,update}=useFlow();
+ const [view,setView]=useState<'list'|'map'>('list');
+ const [compact,setCompact]=useState(()=>window.matchMedia('(max-width: 900px)').matches);
+ useEffect(()=>{const query=window.matchMedia('(max-width: 900px)');const change=()=>setCompact(query.matches);query.addEventListener('change',change);return()=>query.removeEventListener('change',change);},[]);
+ const listRef=useRef<HTMLDivElement>(null);
+ const selectedCode=params.get('district');
+ useEffect(()=>{
+  const list=listRef.current;
+  const card=list?.querySelector<HTMLElement>('[data-selected="true"]');
+  if(list&&card&&window.matchMedia('(min-width: 901px)').matches){list.scrollTop=card.offsetTop-list.offsetTop;}
+ },[selectedCode]);
  const criteria=filters.map(f=>{const raw=params.get(f.key)||'';const number=Number(raw);return {...f,raw,value:raw!==''&&Number.isFinite(number)&&number>=0&&(f.max||Number.isInteger(number))?number:null};});
  const active=criteria.filter(f=>f.value!==null);
  const invalid=criteria.some(f=>f.raw!==''&&f.value===null);
@@ -21,9 +33,26 @@ export function DistrictFinder({rows,metrics,geometry,datasets}:{rows:District[]
  {f.raw!==''&&!f.options.some(n=>String(n)===f.raw)&&<option value={f.raw}>{f.value===null?'ค่าจากลิงก์ไม่ถูกต้อง':`${f.max?'ไม่เกิน':'อย่างน้อย'} ${format(f.value,2)} (จากลิงก์)`}</option>}
  {f.options.map(n=><option key={n} value={String(n)}>{f.max?'ไม่เกิน':'อย่างน้อย'} {format(n)}</option>)}
  </select><small>{f.unit}</small></label>)}<button onClick={()=>update({maxDensity:null,minStations:null,minHealthcare:null,district:null})}>ล้างเงื่อนไข</button></section>
- {invalid?<p role="alert">เงื่อนไขจากลิงก์ไม่ถูกต้อง กรุณาเลือกตัวเลือกใหม่หรือล้างเงื่อนไข</p>:<p role="status">พบ {matches.length} จาก {rows.length} เขต · {active.length?`ผ่านครบ ${active.length} เงื่อนไข`:'ยังไม่กำหนดเงื่อนไข แสดงทุกเขต'}</p>}
- {!invalid&&matches.length===0&&<section className="panel"><h2>ยังไม่มีเขตผ่านทุกเงื่อนไข</h2><p>เลือกผ่อนเงื่อนไขเพื่อสำรวจเพิ่ม โดยค่าที่ไม่มีข้อมูลจะไม่ถือว่าผ่าน</p>{relax.map(f=><button key={f.key} onClick={()=>update({[f.key]:null,district:null})}>ยกเลิก{f.label} → พบ {f.count} เขต</button>)}</section>}
- {!invalid&&<ExploreMap geometry={geometry} rows={rows} metric={metric} visibleCodes={matches.map(r=>r.district_code)}/>}
- <div className="finder-results">{matches.map(row=><article className="panel" key={row.district_code}><h2><Link to={'/district/'+row.district_code}>{row.name_th}</Link></h2><p className="muted">{row.name_en} · {row.zone}</p><ul>{criteria.map(f=><li key={f.key}>{f.label.replace('สูงสุด','').replace('ขั้นต่ำ','')}: <strong>{format(row[f.field],f.max?1:0)}</strong> {f.unit}{f.value!==null&&<span> · ผ่าน ({f.max?'≤':'≥'} {format(f.value)})</span>}</li>)}</ul><CompareButton id={row.district_code}/></article>)}</div>
+ <section className="finder-summary" aria-label="สรุปผลการค้นหา">
+ <div><span className="eyebrow">YOUR MATCHES</span><h2 role="status">{invalid?'ตรวจสอบเงื่อนไขอีกครั้ง':<>พบ <strong>{matches.length}</strong> เขต{active.length?'ที่ตรงกับคุณ':'ให้สำรวจ'}</>}</h2><p>{active.length?`ผ่านครบ ${active.length} เงื่อนไข จากทั้งหมด ${rows.length} เขต`:'เลือกเงื่อนไขเพื่อค้นหาเขตที่ตรงกับความต้องการ'} · เรียงตามรหัสเขต</p></div>
+ <div className="finder-chips">{criteria.filter(f=>f.raw!=='').map(f=><button key={f.key} aria-label={'ลบเงื่อนไข'+f.label} onClick={()=>update({[f.key]:null,district:null})}>{f.label} {f.value===null?'ค่าไม่ถูกต้อง':format(f.value,2)} {f.unit}<span aria-hidden="true">×</span></button>)}</div>
+ </section>
+ {invalid?<p role="alert">เงื่อนไขจากลิงก์ไม่ถูกต้อง กรุณาเลือกตัวเลือกใหม่หรือล้างเงื่อนไข</p>:<>
+ <div className="finder-view-switch" role="group" aria-label="มุมมองผลลัพธ์"><button aria-pressed={view==='list'} onClick={()=>setView('list')}>รายการ ({matches.length})</button><button aria-pressed={view==='map'} onClick={()=>setView('map')}>แผนที่</button></div>
+ <div className="finder-workbench" data-view={view}>
+ <section className="finder-list-pane" aria-label="รายการเขตที่ตรงเงื่อนไข">
+ <div className="finder-list-caption">เลือกชื่อเขตเพื่อเน้นบนแผนที่</div>
+ <div className="finder-card-list" ref={listRef}>
+ {matches.length===0&&<div className="panel finder-empty"><h3>ยังไม่มีเขตผ่านทุกเงื่อนไข</h3><p>ลองยกเลิกเงื่อนไขด้านล่าง ค่าที่ไม่มีข้อมูลจะไม่ถือว่าผ่าน</p>{relax.map(f=><button key={f.key} onClick={()=>update({[f.key]:null,district:null})}>ยกเลิก{f.label} → พบ {f.count} เขต</button>)}</div>}
+ {matches.map(row=><article className="finder-card" data-selected={row.district_code===selectedCode} key={row.district_code}>
+ <button className="finder-card-select" aria-pressed={row.district_code===selectedCode} onClick={()=>{update({district:row.district_code});setView('map');}}><span><strong>{row.name_th}</strong><small>{row.name_en} · {row.zone}</small></span><span className="finder-map-label">{row.district_code===selectedCode?'กำลังดูบนแผนที่':'ดูบนแผนที่'} ↗</span></button>
+ <ul className="finder-reasons">{criteria.map(f=><li key={f.key} className={f.value!==null?'is-matched':''}><span className="finder-reason-icon" aria-hidden="true">{f.value!==null?'✓':'·'}</span><span>{f.label.replace('สูงสุด','').replace('ขั้นต่ำ','')}<strong>{format(row[f.field],f.max?1:0)} <small>{f.unit}</small></strong>{f.value!==null&&<small>ผ่านเกณฑ์ {f.max?'ไม่เกิน':'อย่างน้อย'} {format(f.value,2)}</small>}</span></li>)}</ul>
+ <div className="finder-card-actions"><Link className="button" to={'/district/'+row.district_code}>ดูรายละเอียด →</Link><CompareButton id={row.district_code}/></div>
+ </article>)}
+ </div></section>
+ <section className="finder-map-pane" aria-label="แผนที่ผลลัพธ์">
+ {(!compact||view==='map')&&<CityMap geometry={geometry} rows={rows} metric={metric} selected={matches.find(r=>r.district_code===selectedCode)?.district_code} visibleCodes={matches.map(r=>r.district_code)} onSelect={id=>update({district:id})}/>}
+ {matches.filter(r=>r.district_code===selectedCode).map(row=><div className="finder-map-selection" key={row.district_code}><strong>{row.name_th}</strong><Link to={'/district/'+row.district_code}>ดูรายละเอียด →</Link><button onClick={()=>setView('list')} className="finder-back-list">กลับไปรายการ</button><button aria-label="ยกเลิกเขตที่เลือก" onClick={()=>update({district:null})}>×</button></div>)}
+ </section></div></>}
  <section className="panel finder-sources"><h2>ช่วงเวลาและขอบเขตข้อมูล</h2><p>ผลลัพธ์แสดงเขตที่ตรงเงื่อนไข ไม่ใช่คะแนนความน่าอยู่ บริการอาจกระจุกตัวภายในเขต จำนวนศูนย์สุขภาพไม่รวมโรงพยาบาลทุกประเภท</p>{datasets.filter(d=>metrics.filter(m=>filters.some(f=>f.field===m.id)).some(m=>m.sources.includes(d.source_id))).map(d=><p key={d.source_id}><strong>{d.name}</strong> · ช่วงข้อมูล {d.reference_period} · นำเข้า {d.retrieved_at}</p>)}<p>ข้อมูลจุดน้ำท่วมเป็นบันทึกในอดีต ไม่ใช้ตัดสินว่าพื้นที่ปลอดภัยจากน้ำท่วม</p><Link to="/data">ดูแหล่งข้อมูลและข้อจำกัด →</Link></section></>;
 }
