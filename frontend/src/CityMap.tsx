@@ -25,6 +25,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[hover,setHover]=useState<{row:District;x:number;y:number}|null>(null);
  const tooltipRef=useRef<HTMLDivElement>(null);const [tooltipPosition,setTooltipPosition]=useState({left:0,top:0});
  const [contextError,setContextError]=useState(false);
+ const [is3D,setIs3D]=useState(false);
  useLayoutEffect(()=>{if(!hover||!container.current||!tooltipRef.current)return;const w=container.current.clientWidth,h=container.current.clientHeight;const box=tooltipRef.current.getBoundingClientRect();setTooltipPosition({left:Math.max(8,Math.min(hover.x+16,w-box.width-8)),top:Math.max(8,hover.y+18+box.height<h?hover.y+18:hover.y-box.height-12)});},[hover,metric]);
  useEffect(()=>{const dismiss=(event:KeyboardEvent)=>{if(event.key==='Escape')setHover(null);};window.addEventListener('keydown',dismiss);return()=>window.removeEventListener('keydown',dismiss);},[]);
  const values=rows.map(r=>r[metric.id]).filter((v):v is number=>v!=null), max=Math.max(...values,1);
@@ -49,6 +50,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
    map.addLayer({id:'river-line',type:'line',source:'river',paint:{'line-color':'#287eae','line-width':['interpolate',['linear'],['zoom'],8,1.5,13,5]}});
    map.addLayer({id:'district-line',type:'line',source:'districts',paint:{'line-color':'#fff','line-width':1.2}});
    map.addLayer({id:'selected-line',type:'line',source:'districts',filter:['==',['get','district_code'],''],paint:{'line-color':'#173e34','line-width':3}});
+   map.addLayer({id:'district-3d',type:'fill-extrusion',source:'districts',layout:{visibility:'none'},paint:{'fill-extrusion-color':'#7db395','fill-extrusion-height':0,'fill-extrusion-opacity':0.88,'fill-extrusion-vertical-gradient':false}});
    map.addSource('points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
    map.addLayer({id:'point-circles',type:'circle',source:'points',paint:{'circle-radius':4,'circle-color':'#dd6b3e','circle-stroke-color':'#fff','circle-stroke-width':1.3}});
    const labels:GeoData={type:'FeatureCollection',features:geometry.features.filter(f=>f.properties?.label_point).map(f=>({type:'Feature',geometry:f.properties!.label_point,properties:f.properties}))};
@@ -57,9 +59,10 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
    map.addLayer({id:'district-labels',type:'symbol',source:'district-labels',minzoom:9,layout:{'icon-image':['concat','name-',['get','district_code']],'icon-allow-overlap':false,'icon-padding':5,'icon-size':['interpolate',['linear'],['zoom'],9,0.9,12,1.1]}});
    setReady(true);map.fitBounds([[100.32,13.48],[100.97,13.96]],{padding:30,duration:0});
   });
-  map.on('mousemove','district-fill',e=>{const code=e.features?.[0]?.properties?.district_code;const row=latest.current.rows.find(r=>r.district_code===code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)));setHover(row?{row,x:e.point.x,y:e.point.y}:null);map.getCanvas().style.cursor='pointer';});
-  map.on('mouseleave','district-fill',()=>{setHover(null);map.getCanvas().style.cursor='';});
-  map.on('click','district-fill',e=>{if(map.queryRenderedFeatures(e.point,{layers:['point-circles']}).length)return;setHover(null);const code=e.features?.[0]?.properties?.district_code;if(code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)))latest.current.onSelect(code);});
+  const districtAt=(point:maplibregl.Point)=>map.queryRenderedFeatures(point,{layers:['district-3d','district-fill']})[0]?.properties?.district_code;
+  map.on('mousemove',e=>{if(!map.getLayer('district-3d'))return;const code=districtAt(e.point);const row=latest.current.rows.find(r=>r.district_code===code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)));setHover(row?{row,x:e.point.x,y:e.point.y}:null);map.getCanvas().style.cursor=row?'pointer':'';});
+  map.getCanvas().addEventListener('mouseleave',()=>setHover(null));
+  map.on('click',e=>{if(!map.getLayer('district-3d')||map.queryRenderedFeatures(e.point,{layers:['point-circles']}).length)return;setHover(null);const code=districtAt(e.point);if(code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)))latest.current.onSelect(code);});
   map.on('click','point-circles',e=>{const f=e.features?.[0];if(!f)return;const node=document.createElement('div');node.textContent=f.properties?.name;popupRef.current?.remove();popupRef.current=new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(node).addTo(map);});
   const resize=new ResizeObserver(()=>map.resize());resize.observe(container.current);
   return()=>{resize.disconnect();map.remove();mapRef.current=null;};
@@ -69,6 +72,8 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
   (map.getSource('districts') as GeoJSONSource).setData(mapped);
   const expression:ExpressionSpecification=['case',['==',['get','value'],null],'#d8d8df',['interpolate',['linear'],['get','value'],0,colors[0],max*.25,colors[1],max*.5,colors[2],max*.75,colors[3],max,colors[4]]];
   map.setPaintProperty('district-fill','fill-color',expression);
+  map.setPaintProperty('district-3d','fill-extrusion-color',expression);
+  map.setPaintProperty('district-3d','fill-extrusion-height',['*',['/', ['max',0,['coalesce',['get','value'],0]],max],3000]);
   map.setFilter('selected-line',['==',['get','district_code'],selected||'']);
   (map.getSource('points') as GeoJSONSource).setData(points||{type:'FeatureCollection',features:[]});
  },[ready,geometry,rows,metric,max,selected,points]);
@@ -84,6 +89,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
   const filter:maplibregl.FilterSpecification|undefined=visibleCodes?['in',['get','district_code'],['literal',visibleCodes]]:undefined;
   map.setPaintProperty('district-fill','fill-opacity',filter?['case',filter,.93,.12]:.93);
   map.setFilter('district-labels',filter||null);
+  map.setFilter('district-3d',filter||null);
  },[ready,visibleCodes]);
  useEffect(()=>{const map=mapRef.current;popupRef.current?.remove();if(!ready||!map||!focusPoint||focusPoint.geometry.type!=='Point'||!points?.features.some(f=>f.id===focusPoint.id))return;
   const coordinates=focusPoint.geometry.coordinates as [number,number];
@@ -92,13 +98,15 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
   popupRef.current=new maplibregl.Popup({closeButton:true,closeOnClick:true}).setLngLat(coordinates).setDOMContent(node).addTo(map);
   return()=>{popupRef.current?.remove();};
  },[ready,focusPoint,points,selected]);
- return <div className="map-shell"><div className="map" ref={container} role="region" aria-label="แผนที่ 50 เขตกรุงเทพมหานคร"/>
+ useEffect(()=>{const map=mapRef.current;if(!ready||!map||!map.getLayer('district-3d'))return;setHover(null);map.setLayoutProperty('district-3d','visibility',is3D?'visible':'none');map.easeTo({pitch:is3D?50:0,bearing:0,duration:motionDuration()});},[ready,is3D]);
+ return <div className="map-shell" data-mode={is3D?"3d":"2d"}><div className="map" ref={container} role="region" aria-label="แผนที่ 50 เขตกรุงเทพมหานคร"/>
   <div className="map-tag"><span className="live-dot"/> BANGKOK <span>13.7563° N · 100.5018° E</span></div>
+  <div className="map-dimensions" role="group" aria-label="มิติแผนที่"><button disabled={!ready} aria-pressed={!is3D} onClick={()=>setIs3D(false)}>2D</button><button disabled={!ready} aria-pressed={is3D} onClick={()=>setIs3D(true)}>3D</button></div>
   {error&&<div role="alert" className="map-error">{error}</div>}
   {hover&&<div ref={tooltipRef} role="tooltip" className="map-hover" style={tooltipPosition}><small>{hover.row.name_en}</small><strong>{hover.row.name_th}</strong><span>{format(hover.row[metric.id],metric.decimals)} <small>{metric.unit}</small></span><p>ค่าเฉลี่ยรายเขต {format(mean,metric.decimals)} {metric.unit}</p><p>{difference===null?'ไม่มีข้อมูลเปรียบเทียบ':difference===0?'เท่ากับค่าเฉลี่ย':`${difference>0?'สูงกว่า':'ต่ำกว่า'}เฉลี่ย ${format(Math.abs(difference),metric.decimals)} ${metric.unit}`}</p><small>ไม่ถ่วงน้ำหนัก · {values.length} เขตที่มีข้อมูล</small></div>}
-  <button className="map-reset" onClick={()=>{setHover(null);mapRef.current?.fitBounds(bangkokBounds,{padding:35,duration:motionDuration()});}}>ดูครบ 50 เขต</button>
+  <button className="map-reset" onClick={()=>{setHover(null);mapRef.current?.fitBounds(bangkokBounds,{padding:35,pitch:is3D?50:0,bearing:0,duration:motionDuration()});}}>คืนมุมมอง 50 เขต</button>
   {contextError&&<div className="map-context-warning" role="status">โหลดแนวแม่น้ำไม่สำเร็จ</div>}
-  <div className="map-legend"><strong>{metric.label}</strong><div className="gradient"/><div className="legend-values"><span>0</span><span>{format(max,metric.decimals)} {metric.unit}</span></div><small>สีเข้ม = ค่ามาก · คลิกเขตเพื่อดูรายละเอียด</small><div className="legend-context"><span><i className="missing-swatch"/> ไม่มีข้อมูล</span><span><i className="river-swatch"/> เจ้าพระยา</span></div></div>
+  <div className="map-legend"><strong>{metric.label}</strong><div className="gradient"/><div className="legend-values"><span>0</span><span>{format(max,metric.decimals)} {metric.unit}</span></div><small>{is3D?"สีเข้มและยกสูง = ค่ามาก":"สีเข้ม = ค่ามาก"} · คลิกเขตเพื่อดูรายละเอียด</small>{is3D&&<small className="map-height-note">ความสูงเทียบค่าสูงสุดของตัวชี้วัด ไม่ใช่ความสูงภูมิประเทศ · ไม่มีข้อมูล = สีเทาและไม่ยกสูง</small>}<div className="legend-context"><span><i className="missing-swatch"/> ไม่มีข้อมูล</span><span><i className="river-swatch"/> เจ้าพระยา</span></div></div>
   {visibleCodes&&visibleCodes.length<50&&<div className="map-filter-note">เน้น {visibleCodes.length} เขตตามตัวกรอง · สีจาง = นอกตัวกรอง</div>}
   <div className="north">N<span>↑</span></div>
  </div>;
