@@ -24,7 +24,7 @@ import type {Benchmarks} from './PageAnalytics';
 import './styles.css';
 
 type Context={rows:District[];metrics:Metric[];geometry:GeoData;datasets:Dataset[]};
-const nav=[['/find','ค้นหาเขตที่เหมาะ',Search],['/','ภาพรวม',LayoutGrid],['/districts','สำรวจรายเขต',Map],['/compare','เปรียบเทียบ',GitCompareArrows],['/data','ข้อมูลและแหล่งที่มา',Database]] as const;
+const nav=[['/','ภาพรวม',LayoutGrid],['/find','ค้นหาเขตที่เหมาะ',Search],['/districts','สำรวจรายเขต',Map],['/compare','เปรียบเทียบ',GitCompareArrows],['/data','ข้อมูลและแหล่งที่มา',Database]] as const;
 function State({error,loading}:{error?:string;loading?:boolean}){
  if(loading)return <Skeleton/>;
  return <div className="state" role={error?'alert':'status'}><Info size={24}/><p>{error||'ยังไม่มีข้อมูลในชุดที่เลือก'}</p><button onClick={()=>location.reload()}>ลองใหม่</button></div>;
