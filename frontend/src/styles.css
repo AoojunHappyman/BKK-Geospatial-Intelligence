@@ -65,3 +65,36 @@ html:has(.comparison-tray){scroll-padding-bottom:110px}
 [data-theme=dark] .scatter-detail :is(h3,dd,label){color:#e2ece3}
 [data-theme=dark] .scatter-detail :is(dt,p),[data-theme=dark] .scatter-selection,[data-theme=dark] .density-transit .fineprint,[data-theme=dark] .scatter-scroll:after{color:#b9cdbb}
 [data-theme=dark] .scatter-candidates button[aria-pressed=true]{background:#347958;color:#fff;border-color:#78c6a4}
+
+/* Map workbench: controls, selected district and comparison use theme surfaces. */
+.map-tools{position:absolute;top:14px;right:14px;display:flex;gap:5px;align-items:center;background:var(--paper);border:1px solid var(--border);padding:5px;border-radius:10px;z-index:3;box-shadow:0 3px 15px #00000012}
+.map-tools .map-dimensions{position:static;padding:0;box-shadow:none;border:0;background:transparent}
+.map-tools>button{padding:9px;border:0;background:transparent;color:var(--ink)}
+.map-tools>button[aria-pressed=true]{background:var(--border)}
+.map-shell .maplibregl-ctrl-top-right{top:74px;right:10px}
+.map-tag{top:16px;left:16px;max-width:calc(100% - 254px)}
+.map-tag>span:last-child{display:none}.north{top:80px;left:18px}
+.map-shell:fullscreen{width:100vw;height:100dvh;border:0;border-radius:0}
+.map-shell:fullscreen .map{height:100%;min-height:100%}
+.district-preview h2{font-size:26px;margin-bottom:2px}.district-preview>.muted{margin-top:0}
+.preview-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.district-preview .preview-stats>div{padding:13px 11px;border:1px solid var(--border);border-radius:9px;background:var(--paper)}
+.district-preview .preview-stats dt{font-size:11px;color:var(--muted)}
+.district-preview .preview-stats dd{margin:9px 0 0;text-align:left;font-size:19px;font-weight:700;color:var(--ink)}
+.preview-stats dd small{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:4px}
+.preview-period{font-size:11px}.district-preview>.button,.district-preview>button{width:100%;margin-top:8px}
+.compare-district-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.compare-district-slot{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--border);border-radius:12px;padding:16px}
+.compare-district-slot label{flex:1;min-width:0}.compare-district-slot label>span{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin-bottom:9px}
+.compare-district-slot select{width:100%;min-width:0;font-size:16px;font-weight:600}.compare-district-slot>button{padding:6px 10px}
+.compare-district-slot i,.compare-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.compare-legend{display:flex;flex-wrap:wrap;gap:12px 22px;margin:20px 0 24px;font-size:13px}.compare-legend>span{display:flex;align-items:center;gap:8px}.compare-legend small{flex-basis:100%;color:var(--muted);line-height:1.7}
+.comparison-row .bar-track{height:12px;margin-top:10px}.comparison-row b{font-variant-numeric:tabular-nums}.comparison-grid .panel{border-radius:14px}
+@media(max-width:680px){.map-tag{display:none}.map-tools{top:10px;right:10px}.compare-district-slots{grid-template-columns:1fr}.compare-controls{flex-wrap:wrap}.compare-controls label{width:100%}.compare-controls select{min-width:0;width:100%}.preview-stats{grid-template-columns:1fr 1fr}.map-shell .map-legend{left:10px;bottom:28px;max-width:calc(100% - 60px)}}
+
+[data-theme=dark] .district-preview .fineprint{color:var(--muted)}
+[data-theme=dark] .maplibregl-ctrl-group button{background:#d6e2d1!important}
+
+@media(max-width:680px){.map-shell{min-height:500px}.map-shell .map{min-height:500px}.map-shell .map-legend{bottom:60px}}
+
+@media(max-width:680px){.explore-layout .map-shell,.explore-layout .map{min-height:500px;height:500px}}

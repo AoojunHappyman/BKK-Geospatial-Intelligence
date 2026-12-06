@@ -23,14 +23,14 @@ test('selection, comparison and share survive navigation, reload and browser bac
  await expect(copy.locator('.tray-chips button')).toHaveCount(2);await copy.close();
  await page.getByRole('link',{name:'ดูการเปรียบเทียบ'}).click();
  await expect(page.locator('.comparison-grid .panel')).toHaveCount(5);
- await page.reload();await expect(page.locator('.selected-chips button')).toHaveCount(2);
+ await page.reload();await expect(page.locator('.compare-district-slot>button')).toHaveCount(2);
  await page.goBack();await expect(panel).toContainText('จตุจักร');
  await expect(page.getByLabel('ค้นหาเขต',{exact:true})).toHaveValue('');
 });
 
 test('invalid shared IDs are ignored and selection is capped at four',async({page})=>{
  await page.goto('/compare?districts=1001,1001,9999,1002,1003,1004,1005');
- await expect(page.locator('.selected-chips button')).toHaveCount(4);
+ await expect(page.locator('.compare-district-slot>button')).toHaveCount(4);
  await expect(page.locator('.comparison-grid .panel')).toHaveCount(5);
  await page.getByRole('button',{name:'ล้างทั้งหมด'}).click();
  await expect(page.getByRole('region',{name:'เขตที่เลือกเปรียบเทียบ'})).toHaveCount(0);

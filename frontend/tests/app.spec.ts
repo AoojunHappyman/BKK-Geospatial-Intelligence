@@ -39,11 +39,11 @@ test('comparison enforces 2–4 districts and renders computed bars',async({page
   await page.getByLabel('เพิ่มเขต',{exact:true}).selectOption(id);
   await page.getByRole('button',{name:'เพิ่มเขต',exact:false}).click();
  }
- await expect(page.locator('.selected-chips button')).toHaveCount(4);
+ await expect(page.locator('.compare-district-slot>button')).toHaveCount(4);
  await expect(page.locator('.comparison-grid .panel')).toHaveCount(5);
  await expect(page.getByRole('button',{name:'เพิ่มเขต',exact:false})).toBeDisabled();
- await page.locator('.selected-chips button').first().click();
- await expect(page.locator('.selected-chips button')).toHaveCount(3);
+ await page.locator('.compare-district-slot>button').first().click();
+ await expect(page.locator('.compare-district-slot>button')).toHaveCount(3);
 });
 
 test('data provenance and CSV export',async({page})=>{
