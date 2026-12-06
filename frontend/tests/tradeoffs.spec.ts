@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+import {districtTradeoffs} from '../src/tradeoffModel';
+import type {District} from '../src/types';
+test('tradeoffs handle direction, ties, missing values and reverse comparison',()=>{
+ const a={transit_coverage:80,population_density:5000,healthcare_per_100k:null} as District;
+ const b={transit_coverage:60,population_density:3000,healthcare_per_100k:2} as District;
+ expect(districtTradeoffs(a,b).map(c=>c.outcome)).toEqual(['advantage','tradeoff','missing']);
+ expect(districtTradeoffs(b,a).map(c=>c.outcome)).toEqual(['tradeoff','advantage','missing']);
+ expect(districtTradeoffs(a,a).map(c=>c.outcome)).toEqual(['equal','equal','missing']);
+ expect(districtTradeoffs(a,b)[0].delta).toBe(20);
+});
+test('shared tradeoff page restores districts and focus with mobile dark layout',async({page})=>{
+ test.setTimeout(90000);
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ if(process.env.LIVE_API)await page.route('**/api/**',async route=>{const u=new URL(route.request().url());const response=await route.fetch({url:'https://bkkgeo.vercel.app'+u.pathname+u.search});await route.fulfill({response});});
+ await page.goto('/tradeoffs?districts=1007,1030,1001&focus=1030&maxDensity=5000');
+ await expect(page.locator('.tradeoff-pair')).toHaveCount(2,{timeout:30000});
+ await expect(page.getByLabel('เขตที่คุณกำลังพิจารณา')).toHaveValue('1030');
+ await page.getByLabel('เขตที่คุณกำลังพิจารณา').selectOption('1007');
+ await expect(page.locator('.tradeoff-pair h2').first()).toContainText('ปทุมวัน');
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(value:string)=>{(window as any).__shared=value;}}}));
+ await page.getByRole('button',{name:'คัดลอกลิงก์แชร์สรุป'}).click();
+ await expect(page.getByText('คัดลอกลิงก์สรุปแล้ว ส่งให้คนอื่นเปิดดูได้เลย')).toBeVisible();
+ const url=await page.evaluate(()=>(window as any).__shared as string);
+ expect(new URL(url).searchParams.get('districts')).toBe('1007,1030,1001');expect(new URL(url).searchParams.get('focus')).toBe('1007');expect(url).not.toContain('maxDensity');
+ await page.goto(url);await expect(page.getByLabel('เขตที่คุณกำลังพิจารณา')).toHaveValue('1007',{timeout:30000});
+ await page.screenshot({path:'test-results/tradeoffs-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+ await page.locator('.tradeoff-pair').first().screenshot({path:'test-results/tradeoffs-mobile-dark.png'});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('unavailable');}}}));
+ await page.getByRole('button',{name:'คัดลอกลิงก์แชร์สรุป'}).click();await expect(page.getByLabel('ลิงก์แชร์สรุป')).toHaveValue(url);
+ await page.goto('/tradeoffs?districts=invalid,1007');await expect(page.getByRole('heading',{name:'เลือกอย่างน้อย 2 เขตเพื่อดูข้อแลกเปลี่ยน'})).toBeVisible({timeout:30000});
+ expect(errors).toEqual([]);
+});

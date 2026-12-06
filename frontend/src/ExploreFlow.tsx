@@ -35,7 +35,7 @@ export function ShareButton(){
  return <div className="share-control"><button onClick={share}>แชร์มุมมองนี้ ↗</button><span role={message?'status':undefined}>{message}</span>{fallback&&<input aria-label="ลิงก์สำหรับแชร์" readOnly value={fallback} onFocus={e=>e.target.select()}/>}</div>;
 }
 export function ComparisonTray(){
- const {rows,selected,toggle,update}=useFlow();const location=useLocation();if(!selected.length||location.pathname==='/compare')return null;
+ const {rows,selected,toggle,update}=useFlow();const location=useLocation();if(!selected.length||['/compare','/tradeoffs'].includes(location.pathname))return null;
  return <section className="comparison-tray" aria-label="เขตที่เลือกเปรียบเทียบ"><div><strong>เปรียบเทียบ {selected.length}/4 เขต</strong><small>{selected.length<2?'เลือกอีก 1 เขตเพื่อเริ่มเปรียบเทียบ':'เลือกได้สูงสุด 4 เขต'}</small></div><div className="tray-chips">{selected.map(id=><button key={id} aria-label={'นำ'+rows.find(r=>r.district_code===id)?.name_th+'ออกจากชุดเปรียบเทียบ'} onClick={()=>toggle(id)}>{rows.find(r=>r.district_code===id)?.name_th} ×</button>)}</div>{selected.length>=2?<Link className="button primary" to="/compare">ดูการเปรียบเทียบ →</Link>:<button disabled>ดูการเปรียบเทียบ</button>}<button onClick={()=>update({districts:null})}>ล้างทั้งหมด</button></section>;
 }
 export function ExploreMap({geometry,rows,metric,children,visibleCodes}:{geometry:GeoData;rows:District[];metric:Metric;children?:React.ReactNode;visibleCodes?:string[]}){
