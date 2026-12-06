@@ -47,3 +47,21 @@ html:has(.comparison-tray){scroll-padding-bottom:110px}
 [data-theme=dark] :is(.eyebrow,.stat>div,.stat small,.rank-number,.rank-title span small,.source-note p,.page-footer,td small,.status-pill,.legend-values,.map-legend>small,.north,.finder-list-caption,.finder-refine summary,.finder-card-select,.finder-map-label,.finder-preference,.finder-summary p,.dataset-meta span,.dataset-meta b,.detail-row small){color:var(--muted)}
 [data-theme=dark] :is(.finder-summary h2,.finder-card-select strong,.stat strong,.compare-empty h2){color:var(--ink)}[data-theme=dark] :is(td.metric-value,.text-link,.finder-summary h2 strong){color:#9bdbaf}[data-theme=dark] td{border-color:var(--border)}[data-theme=dark] tbody tr:hover{background:#263d2e}[data-theme=dark] .map-shell{background:#14231d;border-color:var(--border)}[data-theme=dark] .maplibregl-ctrl-attrib{background:#1b2b23e8;color:#dce8da!important}[data-theme=dark] .maplibregl-ctrl-attrib a{color:#dce8da}[data-theme=dark] .maplibregl-ctrl-group{background:#d6e2d1}[data-theme=dark] .map-filter-note{background:#1b2b23;color:#e2ece3}[data-theme=dark] .skeleton{background:#2b3e31}[data-theme=dark] .finder-refine .finder-filters{background:#1b2b23}
 @media(max-width:680px){.topbar-actions{gap:8px}.theme-toggle span{display:none}.topbar-actions .status-pill{max-width:140px;font-size:11px}.theme-toggle{padding:7px}}
+/* Scatter chart: dark surfaces, readable axes and consistent legend states. */
+[data-theme=dark] .scatter-scroll{background:#14231d;border-color:#354a3d}
+[data-theme=dark] .scatter-scroll text{fill:#c9dbca}
+[data-theme=dark] .scatter-grid{stroke:#354a3d}
+[data-theme=dark] .scatter-quadrant{fill:#3b3020}
+[data-theme=dark] .scatter-mean{stroke:#cfb990}
+[data-theme=dark] .scatter-dot{fill:#78c6a4;stroke:#14231d}
+[data-theme=dark] .scatter-point.candidate .scatter-dot{fill:#efb463}
+[data-theme=dark] .scatter-point:hover .scatter-dot{stroke:#f0f6e8}
+[data-theme=dark] .scatter-point.selected .scatter-dot,[data-theme=dark] .scatter-point:focus .scatter-dot{fill:#14231d;stroke:#f0f6e8;stroke-width:4}
+[data-theme=dark] .scatter-legend{color:#c9dbca}
+[data-theme=dark] .scatter-legend i{background:#78c6a4}
+[data-theme=dark] .scatter-legend i.candidate{background:#efb463}
+[data-theme=dark] .scatter-legend i.selected{background:#14231d;border-color:#f0f6e8}
+[data-theme=dark] .scatter-detail{background:#22382b;color:#e2ece3}
+[data-theme=dark] .scatter-detail :is(h3,dd,label){color:#e2ece3}
+[data-theme=dark] .scatter-detail :is(dt,p),[data-theme=dark] .scatter-selection,[data-theme=dark] .density-transit .fineprint,[data-theme=dark] .scatter-scroll:after{color:#b9cdbb}
+[data-theme=dark] .scatter-candidates button[aria-pressed=true]{background:#347958;color:#fff;border-color:#78c6a4}
