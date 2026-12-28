@@ -14,7 +14,16 @@ export const DistrictContext=createContext<District[]>([]);
 export function useFlow(){
  const rows=useContext(DistrictContext),[params,setParams]=useSearchParams();
  const selected=[...new Set((params.get('districts')||'').split(','))].filter(id=>rows.some(r=>r.district_code===id)).slice(0,4);
- function update(values:Record<string,string|null>,replace=false){setParams(previous=>{const next=new URLSearchParams(previous);for(const [k,v] of Object.entries(values)){if(v)next.set(k,v);else next.delete(k);}return next;},{replace});}
+ function update(values:Record<string,string|null>,replace=false){
+  // BrowserRouter updates history before React finishes rendering the previous navigation.
+  // Merge rapid actions (e.g. closing the panel then clearing search) into the latest URL.
+  const next=new URLSearchParams(window.location.search);
+  for(const [key,value] of Object.entries(values)){
+   if(value)next.set(key,value);
+   else next.delete(key);
+  }
+  setParams(next,{replace});
+ }
  function toggle(id:string){if(selected.includes(id))update({districts:selected.filter(x=>x!==id).join(',')});else if(selected.length<4)update({districts:[...selected,id].join(',')});}
  return {rows,params,selected,update,toggle};
 }

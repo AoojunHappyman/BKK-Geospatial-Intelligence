@@ -11,8 +11,11 @@ test('selection, comparison and share survive navigation, reload and browser bac
  await expect(page.getByLabel('ตัวชี้วัด',{exact:true})).toHaveValue('transit_coverage');
  await page.getByRole('button',{name:'ปิดรายละเอียดเขต'}).click();
  await page.getByLabel('ค้นหาเขต',{exact:true}).fill('');
+ await expect(panel).toBeHidden();
+ await expect(page).toHaveURL(url=>!url.searchParams.has('district')&&!url.searchParams.has('q')&&url.searchParams.get('districts')==='1007');
  await page.getByLabel('เลือกเขตบนแผนที่').selectOption('1030');
  await panel.getByRole('button',{name:'เพิ่มเพื่อเปรียบเทียบ',exact:true}).click();
+ await expect(page.locator('.tray-chips button')).toHaveCount(2);
  const sharedUrl=page.url();
  await context.grantPermissions(['clipboard-read','clipboard-write']);
  await page.getByRole('button',{name:'แชร์มุมมองนี้'}).click();
