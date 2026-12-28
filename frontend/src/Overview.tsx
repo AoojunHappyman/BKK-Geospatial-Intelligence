@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {ArrowRight, ArrowUpRight, ChartNoAxesColumn, ChartScatter, ChevronDown, HeartPulse,
+import {Columns2, ListChecks, X, Check, ArrowRight, ArrowUpRight, ChartNoAxesColumn, ChartScatter, ChevronDown, HeartPulse,
   Info, Layers, ListOrdered, Map, RotateCcw, Table2, TrainFront, Users} from 'lucide-react';
+import {LinkedDistricts,useDistrictAnalysis,useLinkedDistricts} from './LinkedDistricts';
 import {DensityTransitChart} from './DensityTransitChart';
 import {ExploreMap, Link, useFlow} from './ExploreFlow';
 import {DistrictTable, useZone, zones} from './PageAnalytics';
@@ -20,12 +21,13 @@ export function Sources({metric,datasets}:{metric:Metric;datasets:Dataset[]}){
 }
 
 export function Ranking({rows,metric,limit=5,bottom=false}:{rows:District[];metric:Metric;limit?:number;bottom?:boolean}){
+  const linked=useLinkedDistricts();
   const sorted=rows.filter(r=>r[metric.id]!=null).sort((a,b)=>
     (bottom?1:-1)*(a[metric.id]!-b[metric.id]!)||a.district_code.localeCompare(b.district_code));
   const max=Math.max(...sorted.map(r=>r[metric.id]!),1);
   if(!sorted.length)return <p className="muted">ยังไม่มีข้อมูลสำหรับจัดอันดับ</p>;
   return <div className="ranking">{sorted.slice(0,limit).map((r,i)=>
-    <Link to={'/district/'+r.district_code} className="rank-row" key={r.district_code} data-value={r[metric.id]}>
+    <Link to={'/district/'+r.district_code} className="rank-row" {...linked?.events(r.district_code)} key={r.district_code} data-value={r[metric.id]}>
       <span className="rank-number">{String(i+1).padStart(2,'0')}</span>
       <div><div className="rank-title"><span>{r.name_th}<small>{r.name_en}</small></span>
         <b>{format(r[metric.id],metric.decimals)}</b></div>
@@ -57,7 +59,7 @@ function Distribution({values}:{values:number[]}){
 
 function CityStats({rows}:{rows:District[]}){
   const sum=(key:'population_total'|'area_km2'|'transit_station_count'|'healthcare_facility_count')=>
-    rows.some(r=>r[key]==null)?null:rows.reduce((total,r)=>total+r[key]!,0);
+    !rows.length||rows.some(r=>r[key]==null)?null:rows.reduce((total,r)=>total+r[key]!,0);
   const area=sum('area_km2'),population=sum('population_total');
   const cards=[
     ['population_total','ประชากรทะเบียน',population,'คน · '+rows.length+' เขต',Users],
@@ -79,10 +81,17 @@ function Picker({icon,children}:{icon:ReactNode;children:ReactNode}){
 }
 
 export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metrics:Metric[];geometry:GeoData;datasets:Dataset[]}){
-  const {params,update}=useFlow();
+  const flow=useFlow();
+  const {params,update}=flow;
   const {zone,setZone}=useZone();
-  const scoped=rows.filter(r=>!zone||r.zone===zone);
-  const codes=scoped.map(r=>r.district_code);
+  const analysis=useDistrictAnalysis(rows,zone,flow);
+  const {scoped,codes,filtering,editing,draft}=analysis;
+  const joined=params.get('view')==='linked';
+  const preview=scoped.find(r=>r.district_code===(analysis.hovered||(!editing&&analysis.focused)));
+  const summary=draft?scoped.filter(r=>draft.has(r.district_code)):scoped;
+  const validCoverage=summary.filter(r=>r.transit_coverage!=null);
+  const population=summary.some(r=>r.population_total==null)?null:summary.reduce((n,r)=>n+r.population_total!,0);
+  const coverage=validCoverage.length?validCoverage.reduce((n,r)=>n+r.transit_coverage!,0)/validCoverage.length:null;
   const bottom=params.get('rank')==='bottom';
   const metric=metrics.find(m=>m.id===params.get('metric'))||metrics[0];
   const [extra,setExtra]=useState<'table'|'ranking'|null>(null);
@@ -92,7 +101,8 @@ export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metri
   useEffect(()=>{
     function trackSection(){
       const threshold=(filters.current?.getBoundingClientRect().bottom??0)+48;
-      if(chart.current && chart.current.getBoundingClientRect().top<=threshold)setActive('chart');
+      if(joined && details.current && details.current.getBoundingClientRect().top<=threshold)setActive('table');
+      else if(chart.current && chart.current.getBoundingClientRect().top<=threshold)setActive('chart');
       else if(extra && details.current && details.current.getBoundingClientRect().top<=threshold)setActive(extra);
       else setActive('map');
     }
@@ -103,11 +113,17 @@ export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metri
       window.removeEventListener('scroll',trackSection);
       window.removeEventListener('resize',trackSection);
     };
-  },[extra]);
+  },[extra,joined]);
   function reveal(element:HTMLElement|null){
     element?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
+  function toggleLinked(){
+    update({view:joined?null:'linked'});
+    setExtra(null);
+    requestAnimationFrame(()=>reveal(map.current));
+  }
   function openExtra(view:'table'|'ranking'){
+    if(joined&&view==='ranking')update({view:null});
     setExtra(view);
     requestAnimationFrame(()=>reveal(details.current));
   }
@@ -115,24 +131,25 @@ export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metri
     <button aria-pressed={!bottom} onClick={()=>update({rank:null})}>สูงสุด 5 อันดับ</button>
     <button aria-pressed={bottom} onClick={()=>update({rank:'bottom'})}>ต่ำสุด 5 อันดับ</button>
   </div>;
-  return <div className="overview">
+  return <LinkedDistricts.Provider value={analysis}><div className={'overview'+(joined?' joined':'')}>
     <div className="city-heading">
       <div><h1>มองกรุงเทพฯ ผ่านข้อมูล</h1>
-        <p>{zone||'กรุงเทพมหานคร'} · {scoped.length} เขต <span/> ประชากรทะเบียน ธ.ค. 2568</p>
+        <p>{zone||'กรุงเทพมหานคร'} · {summary.length} เขต <span/> ประชากรทะเบียน ธ.ค. 2568</p>
       </div>
       <Link to="/districts" className="button primary">สำรวจรายเขต <ArrowUpRight size={17}/></Link>
     </div>
-    <CityStats rows={scoped}/>
+    <CityStats rows={summary}/>
     <div ref={filters} className="city-filters">
       <div className="view-links" role="group" aria-label="ไปยังมุมมอง">
-        <button aria-pressed={active==='map'} onClick={()=>reveal(map.current)}><Map size={17}/>แผนที่</button>
-        <button aria-pressed={active==='chart'} onClick={()=>reveal(chart.current)}><ChartScatter size={17}/>กราฟ</button>
+        <button className="join-views" onClick={toggleLinked} aria-pressed={joined}><Columns2 size={17}/>ดูพร้อมกัน</button>
+        <button aria-pressed={!joined&&active==='map'} onClick={()=>reveal(map.current)}><Map size={17}/>แผนที่</button>
+        <button aria-pressed={!joined&&active==='chart'} onClick={()=>reveal(chart.current)}><ChartScatter size={17}/>กราฟ</button>
         <button aria-pressed={active==='table'} onClick={()=>openExtra('table')}><Table2 size={17}/>ตาราง</button>
         <button aria-pressed={active==='ranking'} onClick={()=>openExtra('ranking')}><ListOrdered size={17}/>อันดับ</button>
       </div>
       <div className="city-controls">
         <Picker icon={<Layers size={16}/>}>
-          <select aria-label="กลุ่มเขต" value={zone} onChange={e=>setZone(e.target.value)}>
+          <select aria-label="กลุ่มเขต" value={zone} onChange={e=>{analysis.cancel();setZone(e.target.value);}}>
             <option value="">ทั้งหมด 50 เขต</option>{zones.map(z=><option key={z}>{z}</option>)}
           </select>
         </Picker>
@@ -142,9 +159,27 @@ export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metri
           </select>
         </Picker>
         <button className="reset-city" aria-label="รีเซ็ตตัวกรอง" title="รีเซ็ตตัวกรอง"
-          onClick={()=>update({zone:null,metric:null,district:null,rank:null,sort:null,dir:null})}><RotateCcw size={16}/></button>
+          onClick={()=>{analysis.cancel();update({zone:null,metric:null,district:null,rank:null,sort:null,dir:null,brush:null,pick:null});}}><RotateCcw size={16}/></button>
+      </div>
+      <div className="link-strip">
+        <div className="linked-readout" aria-live="polite">
+          {preview?<><b>{preview.name_th}</b><span>{format(preview.population_density)} คน/ตร.กม.</span>
+            <span>ใกล้รถไฟฟ้า {format(preview.transit_coverage,1)}{preview.transit_coverage!=null?'%':''}</span></>
+          :<><b>{editing?'กำลังเลือก':filtering?'กรองแล้ว':'แสดง'} {summary.length} / {analysis.base.length} เขต</b>
+            {summary.length>0&&<>
+              <span>ประชากร {format(population)} คน</span>
+              <span title="ค่าเฉลี่ยรายเขตแบบไม่ถ่วงน้ำหนัก เฉพาะเขตที่มีข้อมูล">พื้นที่ใกล้รถไฟฟ้าเฉลี่ย {format(coverage,1)}{coverage!=null?'%':''}</span>
+            </>}</>}
+        </div>
+        <div className="link-actions">
+          {draft?<><button onClick={analysis.cancel}>ยกเลิก</button>
+            <button className="primary" onClick={analysis.apply} disabled={!draft.size}><Check size={15}/>กรอง {draft.size} เขต</button></>
+          :<>{filtering&&<button onClick={analysis.clear}><X size={14}/>ล้างชุดกรอง</button>}
+            <button onClick={analysis.begin}><ListChecks size={16}/>{filtering?'แก้ไขชุดเขต':'เลือกหลายเขต'}</button></>}
+        </div>
       </div>
     </div>
+    <div className="linked-layout">
     <div ref={map} className="city-map-section">
       <ExploreMap geometry={geometry} rows={rows} metric={metric} visibleCodes={codes}>
         <aside className="panel rank-panel">
@@ -157,22 +192,23 @@ export function Overview({rows,metrics,geometry,datasets}:{rows:District[];metri
       </ExploreMap>
       <Sources metric={metric} datasets={datasets}/>
     </div>
-    <div ref={details}>
-      {extra&&<section className="panel city-extra">
-        <div className="rank-heading"><h2>{extra==='table'?'ตารางรายเขต':'อันดับทุกเขต'} · {metric.label} ({metric.unit})</h2>
-          <button onClick={()=>{setExtra(null);reveal(map.current);}}>ปิด ×</button></div>
-        {extra==='table'?<DistrictTable rows={scoped} metric={metric}/>:<>
+    <div ref={details} className="linked-table">
+      {(extra||joined)&&<section className="panel city-extra">
+        <div className="rank-heading"><h2>{joined||extra==='table'?'ตารางรายเขต':'อันดับทุกเขต'} · {metric.label} ({metric.unit})</h2>
+          {!joined&&<button onClick={()=>{setExtra(null);reveal(map.current);}}>ปิด ×</button>}</div>
+        {joined||extra==='table'?<DistrictTable rows={scoped} metric={metric}/>:<>
           <button onClick={()=>update({rank:bottom?null:'bottom'})}>{bottom?'น้อยไปมาก ↑':'มากไปน้อย ↓'}</button>
           <p className="muted">ค่าต่ำไม่ได้แปลว่าแย่กว่า · ค่าเท่ากันเรียงตามรหัสเขต · เว้นเขตที่ไม่มีข้อมูล</p>
           <Ranking rows={scoped} metric={metric} limit={scoped.length} bottom={bottom}/>
         </>}
       </section>}
     </div>
-    <div ref={chart}><DensityTransitChart rows={rows} visibleCodes={codes} datasets={datasets}/></div>
+    <div ref={chart} className="linked-chart"><DensityTransitChart rows={rows} visibleCodes={codes} datasets={datasets}/></div>
+    </div>
     <div className="city-links">
       <Link to="/districts?metric=population_density">ประชากรและเมือง <ArrowUpRight size={15}/></Link>
       <Link to="/districts?metric=transit_coverage">การเข้าถึงขนส่ง <ArrowUpRight size={15}/></Link>
       <Link to="/districts?metric=risk_location_count">จุดน้ำท่วมปี 2565 <ArrowUpRight size={15}/></Link>
     </div>
-  </div>;
+  </div></LinkedDistricts.Provider>;
 }

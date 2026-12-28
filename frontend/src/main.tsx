@@ -27,6 +27,7 @@ import type {Benchmarks} from './PageAnalytics';
 import './styles.css';
 import './styles/system.css';
 import './styles/overview.css';
+import './styles/linked.css';
 
 type Context={rows:District[];metrics:Metric[];geometry:GeoData;datasets:Dataset[]};
 function State({error,loading}:{error?:string;loading?:boolean}){

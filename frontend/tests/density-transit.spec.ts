@@ -57,7 +57,9 @@ test('scatter supports zone filtering, keyboard and mobile without page overflow
   return dot.left>=viewport.left&&dot.right<=viewport.right;
  })).toBeTruthy();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
- await chart.screenshot({path:'../docs/screenshots/density-transit-mobile.png'});
+ // This panel is taller than the phone screen. Omit sticky navigation from the isolated panel capture.
+ await chart.screenshot({path:'../docs/screenshots/density-transit-mobile.png',
+  style:'.city-header, .city-filters {visibility:hidden!important}'});
  await page.getByLabel('กลุ่มเขต',{exact:true}).selectOption('กรุงเทพใต้');
  await expect(chart.locator('.scatter-point')).toHaveCount(10);
  await expect(chart.getByLabel('เลือกเขตบนกราฟ',{exact:true})).toHaveValue('');

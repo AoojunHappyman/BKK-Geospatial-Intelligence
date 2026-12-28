@@ -1,3 +1,6 @@
+import {useEffect,useRef} from 'react';
+import {ArrowUpRight} from 'lucide-react';
+import {useLinkedDistricts} from './LinkedDistricts';
 import type {District,Metric,MetricKey} from './types';
 import {format} from './types';
 import {useApi} from './api';
@@ -9,6 +12,19 @@ export function ZoneSelect(){const {zone,setZone}=useZone();return <label classN
 
 export function DistrictTable({rows,metric}:{rows:District[];metric:Metric}){
  const {params,update,selected}=useFlow();
+ const linked=useLinkedDistricts();
+ const wrap=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const container=wrap.current;
+  if(!linked?.hovered||!container||container.matches(':hover'))return;
+  const row=container.querySelector('tbody tr[data-linked]');
+  if(!row||row.contains(document.activeElement))return;
+  // Keep the matched row below the sticky heading without scrolling the page.
+  const viewport=container.getBoundingClientRect();
+  const top=viewport.top+(container.querySelector('thead')?.clientHeight??0);
+  const rect=row.getBoundingClientRect();
+  if(rect.top<top||rect.bottom>viewport.bottom)container.scrollTop+=rect.top-top;
+ },[linked?.hovered]);
  const fields=['name_th','population_total','area_km2','metric','compare'] as const;
  type SortKey=typeof fields[number];
  const sort=fields.includes(params.get('sort') as SortKey)?params.get('sort') as SortKey:'metric';
@@ -22,7 +38,41 @@ export function DistrictTable({rows,metric}:{rows:District[];metric:Metric}){
  });
  const labels=['เขต / District','ประชากร','พื้นที่ (ตร.กม.)',metric.label,'เปรียบเทียบ'];
  function change(key:SortKey){update({sort:key,dir:sort===key?(direction==='asc'?'desc':'asc'):key==='name_th'?'asc':'desc'});}
- return <><div className="table-actions"><span>{sorted.length} เขตตามตัวกรอง · คลิกหัวตารางเพื่อจัดเรียง</span><a className="button" aria-label="ส่งออก CSV ตามตัวกรอง" href={'/api/export/districts.csv?districts='+encodeURIComponent(sorted.map(r=>r.district_code).join(','))}>ส่งออก CSV ({sorted.length} เขต)</a></div><div className="table-wrap"><table><thead><tr>{fields.map((key,i)=><th key={key} aria-sort={sort===key?(direction==='asc'?'ascending':'descending'):'none'}><button className="sort-heading" onClick={()=>change(key)}>{labels[i]} {sort===key?(direction==='asc'?'↑':'↓'):'↕'}</button>{key==='metric'&&<small>{metric.unit}</small>}</th>)}</tr></thead><tbody>{sorted.map(r=><tr key={r.district_code} data-district={r.district_code}><td><Link to={'/district/'+r.district_code}>{r.name_th}<small>{r.name_en} · {r.district_code}</small><small>{r.zone}</small></Link></td><td>{format(r.population_total)}</td><td>{format(r.area_km2,2)}</td><td className="metric-value">{format(r[metric.id],metric.decimals)}</td><td><CompareButton id={r.district_code}/></td></tr>)}</tbody></table>{!rows.length&&<div className="empty">ไม่พบเขตที่ตรงกับคำค้น</div>}</div></>;
+ const csv='/api/export/districts.csv?districts='+encodeURIComponent(sorted.map(r=>r.district_code).join(','));
+ return <>
+  <div className="table-actions">
+   {linked?.draft?<span>เลือกเขตในตาราง แล้วกดกรองเพื่อส่งออก CSV</span>:<>
+    <span>{sorted.length} เขตตามตัวกรอง · คลิกหัวตารางเพื่อจัดเรียง</span>
+    <a className="button" aria-label="ส่งออก CSV ตามตัวกรอง" href={csv}>ส่งออก CSV ({sorted.length} เขต)</a>
+   </>}
+  </div>
+  <div className="table-wrap" ref={wrap}>
+   <table>
+    <thead><tr>{fields.map((key,i)=>
+     <th key={key} aria-sort={sort===key?(direction==='asc'?'ascending':'descending'):'none'}>
+      <button className="sort-heading" onClick={()=>change(key)}>{labels[i]} {sort===key?(direction==='asc'?'↑':'↓'):'↕'}</button>
+      {key==='metric'&&<small>{metric.unit}</small>}
+     </th>)}</tr></thead>
+    <tbody>{sorted.map(r=>{
+     const info=<><small>{r.name_en} · {r.district_code}</small><small>{r.zone}</small></>;
+     return <tr key={r.district_code} data-district={r.district_code} {...linked?.events(r.district_code)}
+      onClick={linked?e=>{if(!(e.target as HTMLElement).closest('button,a,input'))linked.choose(r.district_code);}:undefined}>
+      <td>{linked?<>
+       <button className="row-pick" aria-pressed={linked.draft?.has(r.district_code)??(linked.focused===r.district_code)}
+        onClick={()=>linked.choose(r.district_code)}>{linked.draft&&(linked.draft.has(r.district_code)?'☑ ':'☐ ')}{r.name_th}</button>
+       <Link className="row-profile" to={'/district/'+r.district_code} aria-label={'ดูโปรไฟล์'+r.name_th}><ArrowUpRight size={16}/></Link>
+       {info}
+      </>:<Link to={'/district/'+r.district_code}>{r.name_th}{info}</Link>}</td>
+      <td>{format(r.population_total)}</td>
+      <td>{format(r.area_km2,2)}</td>
+      <td className="metric-value">{format(r[metric.id],metric.decimals)}</td>
+      <td><CompareButton id={r.district_code}/></td>
+     </tr>;
+    })}</tbody>
+   </table>
+   {!rows.length&&<div className="empty">{linked?'ไม่มีเขตในชุดกรองนี้':'ไม่พบเขตที่ตรงกับคำค้น'}</div>}
+  </div>
+ </>;
 }
 
 export type Benchmarks=Record<MetricKey,{value:number|null;method:string}>;

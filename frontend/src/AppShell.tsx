@@ -49,6 +49,8 @@ function DistrictSearch(){
     next.set('district',id);
     if(!rows.some(r=>r.district_code===id&&r.zone===next.get('zone')))next.delete('zone');
     next.delete('q');
+    next.delete('brush');
+    next.delete('pick');
     setOpen(false);
     setValue('');
     setIndex(0);
