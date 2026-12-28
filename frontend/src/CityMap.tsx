@@ -8,7 +8,7 @@ import {format} from './types';
 import 'maplibre-gl/dist/maplibre-gl.css';
 maplibregl.setWorkerUrl(workerUrl);
 
-const colors=['#afcfb7','#85b69d','#50977b','#27775d','#104d3d'];
+const colors=['#c1e7d4','#81d1b1','#3bb396','#11816e','#075146'];
 const bangkokBounds:maplibregl.LngLatBoundsLike=[[100.32,13.48],[100.97,13.96]];
 const motionDuration=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
 // Thai labels are rasterized locally at 2x then collision-placed by a symbol layer.
@@ -21,6 +21,7 @@ function labelImage(name:string){
 }
 export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSelected=true,focusPoint,visibleCodes}:{geometry:GeoData;rows:District[];metric:Metric;selected?:string;onSelect:(id:string)=>void;points?:GeoData|null;focusSelected?:boolean;focusPoint?:GeoData['features'][number]|null;visibleCodes?:string[]}){
  const container=useRef<HTMLDivElement>(null),mapRef=useRef<maplibregl.Map|null>(null);
+ const cityView=useRef(true);
  const popupRef=useRef<maplibregl.Popup|null>(null);
  const latest=useRef({rows,metric,onSelect,visibleCodes});latest.current={rows,metric,onSelect,visibleCodes};
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[hover,setHover]=useState<{row:District;x:number;y:number}|null>(null);
@@ -39,10 +40,20 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
  useEffect(()=>{
   if(!container.current)return;
   let map:maplibregl.Map;
-  try{map=new maplibregl.Map({container:container.current,style:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':document.documentElement.dataset.theme==='dark'?'#14231d':'#f1f3ed'}}]},center:[100.62,13.78],zoom:9.5,minZoom:8.5,maxZoom:16,maxBounds:[[100.25,13.40],[101.04,14.05]],renderWorldCopies:false,attributionControl:false});}
+  try{map=new maplibregl.Map({container:container.current,style:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':document.documentElement.dataset.theme==='dark'?'#14231d':'#eef3f2'}}]},center:[100.62,13.78],zoom:9.5,minZoom:8,maxZoom:16,trackResize:false,renderWorldCopies:false,attributionControl:false});}
   catch{setError('อุปกรณ์นี้ไม่รองรับแผนที่ WebGL ใช้ตารางรายเขตด้านล่างแทนได้');return;}
   mapRef.current=map;
-  const applyTheme=()=>{if(!map.isStyleLoaded())return;const dark=document.documentElement.dataset.theme==='dark';map.setPaintProperty('background','background-color',dark?'#14231d':'#f1f3ed');if(map.getLayer('district-line'))map.setPaintProperty('district-line','line-color',dark?'#23392f':'#fff');};
+  // Allow just enough room around Bangkok to fit the city in tall or wide containers.
+  function constrainView(){
+    const {clientWidth:w,clientHeight:h}=map.getContainer();
+    const scale=Math.min((w-70)/.65,(h-70)/.48);
+    if(scale<=0)return;
+    const dx=Math.max(.395,w/(2*scale)),dy=Math.max(.325,h/(2*scale));
+    map.setMaxBounds([[100.645-dx,13.72-dy],[100.645+dx,13.72+dy]]);
+  }
+  constrainView();
+  map.on('movestart',e=>{if(e.originalEvent)cityView.current=false;});
+  const applyTheme=()=>{if(!map.isStyleLoaded())return;const dark=document.documentElement.dataset.theme==='dark';map.setPaintProperty('background','background-color',dark?'#14231d':'#eef3f2');if(map.getLayer('district-line'))map.setPaintProperty('district-line','line-color',dark?'#23392f':'#fff');};
   const themeObserver=new MutationObserver(applyTheme);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   map.on('load',applyTheme);
   map.on('movestart',()=>{setHover(null);if(container.current)delete container.current.dataset.renderedDistricts;});
@@ -57,22 +68,27 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
    map.addLayer({id:'river-casing',type:'line',source:'river',paint:{'line-color':'#effaff','line-width':['interpolate',['linear'],['zoom'],8,3,13,9]}});
    map.addLayer({id:'river-line',type:'line',source:'river',paint:{'line-color':'#287eae','line-width':['interpolate',['linear'],['zoom'],8,1.5,13,5]}});
    map.addLayer({id:'district-line',type:'line',source:'districts',paint:{'line-color':document.documentElement.dataset.theme==='dark'?'#23392f':'#fff','line-width':1.2}});
-   map.addLayer({id:'selected-line',type:'line',source:'districts',filter:['==',['get','district_code'],''],paint:{'line-color':'#173e34','line-width':3}});
+   map.addLayer({id:'selected-line',type:'line',source:'districts',filter:['==',['get','district_code'],''],paint:{'line-color':'#2563eb','line-width':3}});
    map.addLayer({id:'district-3d',type:'fill-extrusion',source:'districts',layout:{visibility:'none'},paint:{'fill-extrusion-color':'#7db395','fill-extrusion-height':0,'fill-extrusion-opacity':0.88,'fill-extrusion-vertical-gradient':false}});
    map.addSource('points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
    map.addLayer({id:'point-circles',type:'circle',source:'points',paint:{'circle-radius':4,'circle-color':'#dd6b3e','circle-stroke-color':'#fff','circle-stroke-width':1.3}});
    const labels:GeoData={type:'FeatureCollection',features:geometry.features.filter(f=>f.properties?.label_point).map(f=>({type:'Feature',geometry:f.properties!.label_point,properties:f.properties}))};
    for(const f of labels.features){map.addImage('name-'+f.properties!.district_code,labelImage(f.properties!.name_th),{pixelRatio:2});}
    map.addSource('district-labels',{type:'geojson',data:labels});
-   map.addLayer({id:'district-labels',type:'symbol',source:'district-labels',minzoom:9,layout:{'icon-image':['concat','name-',['get','district_code']],'icon-allow-overlap':false,'icon-padding':5,'icon-size':['interpolate',['linear'],['zoom'],9,0.9,12,1.1]}});
-   applyTheme();setReady(true);map.fitBounds([[100.32,13.48],[100.97,13.96]],{padding:30,duration:0});
+   map.addLayer({id:'district-labels',type:'symbol',source:'district-labels',minzoom:8,layout:{'icon-image':['concat','name-',['get','district_code']],'icon-allow-overlap':false,'icon-padding':5,'icon-size':['interpolate',['linear'],['zoom'],9,0.9,12,1.1]}});
+   applyTheme();setReady(true);map.fitBounds(bangkokBounds,{padding:35,duration:0});
   });
   const districtAt=(point:maplibregl.Point)=>map.queryRenderedFeatures(point,{layers:['district-3d','district-fill']})[0]?.properties?.district_code;
   map.on('mousemove',e=>{if(!map.getLayer('district-3d'))return;const code=districtAt(e.point);const row=latest.current.rows.find(r=>r.district_code===code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)));setHover(row?{row,x:e.point.x,y:e.point.y}:null);map.getCanvas().style.cursor=row?'pointer':'';});
   map.getCanvas().addEventListener('mouseleave',()=>setHover(null));
   map.on('click',e=>{if(!map.getLayer('district-3d')||map.queryRenderedFeatures(e.point,{layers:['point-circles']}).length)return;setHover(null);const code=districtAt(e.point);if(code&&(!latest.current.visibleCodes||latest.current.visibleCodes.includes(code)))latest.current.onSelect(code);});
   map.on('click','point-circles',e=>{const f=e.features?.[0];if(!f)return;const node=document.createElement('div');node.textContent=f.properties?.name;popupRef.current?.remove();popupRef.current=new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(node).addTo(map);});
-  const resize=new ResizeObserver(()=>map.resize());resize.observe(container.current);
+  const resize=new ResizeObserver(()=>{
+    const showingCity=cityView.current&&Boolean(map.getLayer('district-fill'));
+    map.resize();
+    constrainView();
+    if(showingCity)map.fitBounds(bangkokBounds,{padding:35,pitch:map.getPitch(),duration:0});
+  });resize.observe(container.current);
   return()=>{themeObserver.disconnect();resize.disconnect();map.remove();mapRef.current=null;};
  },[geometry]);
  useEffect(()=>{const map=mapRef.current;if(!ready||!map)return;
@@ -87,6 +103,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
  },[ready,geometry,rows,metric,max,selected,points]);
  useEffect(()=>{const map=mapRef.current;if(!ready||!map||!focusSelected)return;
   const f=geometry.features.find(f=>f.properties?.district_code===selected);
+  cityView.current=!f;
   if(!f||f.geometry.type==='GeometryCollection'){map.fitBounds([[100.32,13.48],[100.97,13.96]],{padding:35,duration:motionDuration()});return;}
   const bounds=new maplibregl.LngLatBounds();
   function walk(coords:unknown){if(!Array.isArray(coords))return;if(typeof coords[0]==='number'){bounds.extend([coords[0],coords[1] as number]);}else coords.forEach(walk);}
@@ -102,6 +119,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
  },[ready,visibleCodes,selected]);
  useEffect(()=>{const map=mapRef.current;popupRef.current?.remove();if(!ready||!map||!focusPoint||focusPoint.geometry.type!=='Point'||!points?.features.some(f=>f.id===focusPoint.id))return;
   const coordinates=focusPoint.geometry.coordinates as [number,number];
+  cityView.current=false;
   map.easeTo({center:coordinates,zoom:15,duration:motionDuration()});
   const node=document.createElement('div');node.textContent=String(focusPoint.properties?.name||'จุดที่เลือก');
   popupRef.current=new maplibregl.Popup({closeButton:true,closeOnClick:true}).setLngLat(coordinates).setDOMContent(node).addTo(map);
@@ -113,7 +131,7 @@ export function CityMap({geometry,rows,metric,selected,onSelect,points,focusSele
   <div className="map-tools" aria-label="เครื่องมือแผนที่">
    <div className="map-dimensions" role="group" aria-label="มิติแผนที่"><button disabled={!ready} aria-pressed={!is3D} onClick={()=>setIs3D(false)}>2D</button><button disabled={!ready} aria-pressed={is3D} onClick={()=>setIs3D(true)}>3D</button></div>
    <button disabled={!ready} aria-label="แสดงชื่อเขต" title="แสดง / ซ่อนชื่อเขต" aria-pressed={showLabels} onClick={()=>setShowLabels(v=>!v)}><MapPin size={17}/></button>
-   <button disabled={!ready} aria-label="คืนมุมมอง 50 เขต" title="คืนมุมมอง 50 เขต" onClick={()=>{setHover(null);mapRef.current?.fitBounds(bangkokBounds,{padding:35,pitch:is3D?50:0,bearing:0,duration:motionDuration()});}}><RotateCcw size={17}/></button>
+   <button disabled={!ready} aria-label="ดูครบ 50 เขต" title="คืนมุมมอง 50 เขต" onClick={()=>{cityView.current=true;setHover(null);mapRef.current?.fitBounds(bangkokBounds,{padding:35,pitch:is3D?50:0,bearing:0,duration:motionDuration()});}}><RotateCcw size={17}/></button>
    {document.fullscreenEnabled&&<button aria-label={fullscreen?'ออกจากเต็มหน้าจอ':'แผนที่เต็มหน้าจอ'} title={fullscreen?'ออกจากเต็มหน้าจอ':'เต็มหน้าจอ'} onClick={async()=>{try{if(fullscreen)await document.exitFullscreen();else await shellRef.current?.requestFullscreen();}catch{setError('เปิดเต็มหน้าจอไม่ได้ กรุณาลองอีกครั้ง');}}}>{fullscreen?<Minimize size={17}/>:<Maximize size={17}/>}</button>}
   </div>
   {error&&<div role="alert" className="map-error">{error}</div>}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 124" fill="none">
+ <defs>
+   <pattern id="windows" width="4" height="6" patternUnits="userSpaceOnUse"><path stroke="#76c7a6" stroke-opacity=".55" d="M1 1v3"/></pattern>
+   <path id="prang" d="M-10 0v-5h2v-5h2v-8h2v-9l3-14v-5h2v5l3 14v9h2v8h2v5h2v5Z"/>
+ </defs>
+ <g stroke="#78b9a6" opacity=".28">
+   <circle cx="117" cy="70" r="47" stroke-dasharray="2 3"/>
+   <circle cx="117" cy="70" r="39"/>
+   <path d="M0 84h9V65h11v24h6V77h16V60h13v23h20V67h8v13h32V69h22V41h15v45h30V71h14v16h8V53h11v32h9"/>
+ </g>
+ <g stroke="#72bfac" stroke-width="1" opacity=".68" stroke-linejoin="round">
+   <path d="M40 94V48l8-4 7 4v25h7V30l9-4 8 4v20h-6v6h-6v8h6v6h6v22h13V80h7v17" fill="#103c35"/>
+   <path d="M62 31h16v18h-6v6h-6v10h6v6h6v26H62Z" fill="url(#windows)"/>
+   <path d="M48 44v51m-5-43v33m9-31v31M63 40h15M63 79h15M72 26v-6"/>
+   <path d="M170 94V56l7-6h6v43m-9-38v35m13 3V33h10v60m-7-60v-6h5v6m-3-6V13m0 24v51"/>
+   <path d="M0 98h224M0 95h94M9 96l13-50 13 50M22 46v-9m0 10L0 93m22-46L4 95m18-48 34 48m-34-48 52 48m-52-48 24 48"/>
+ </g>
+ <g stroke="#a7ddbb" fill="#103c35" stroke-linejoin="round" opacity=".85">
+   <use href="#prang" transform="translate(95 98) scale(.7 .8)"/>
+   <use href="#prang" transform="translate(123 98) scale(1.4 1.65)"/>
+   <use href="#prang" transform="translate(150 98) scale(.75 .9)"/>
+   <path d="M123 21V9m-3 32h6m-8 12h10m-10 4h10m-13 12h16m-16 4h16m-19 8h22m-23 6h24m-28 7h32m-36 4v-4h40v4"/>
+   <path d="M153 98v-9l11-12 12 12v9m-27-9h30m-15-12v-5m-6 22v4m6-7v7m6-4v4"/>
+ </g>
+ <path stroke="#89cdae" opacity=".5" d="M1 103h61m12 0h53m7 0h30m7 0h53M22 108h31m53 0h34m37 0h11m-159 5h12m75 0h25m13 0h35"/>
+</svg>

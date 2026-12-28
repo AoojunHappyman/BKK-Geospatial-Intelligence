@@ -1,0 +1,70 @@
+import {test,expect} from '@playwright/test';
+
+test('search from a different route opens the correct district and preserves comparison',async({page})=>{
+  await page.goto('/compare?zone=กรุงเทพเหนือ&districts=1030,1001&metric=transit_coverage');
+  await expect(page.locator('.compare-district-slot')).toHaveCount(2);
+  await page.keyboard.press('Control+k');
+  const input=page.getByRole('combobox',{name:'ค้นหาเขตทั่วกรุงเทพฯ'});
+  await expect(input).toBeFocused();
+  await input.fill('เขตปทุมวัน');
+  const results=page.getByRole('listbox',{name:'ผลการค้นหาเขต'});
+  await expect(results.getByRole('option')).toContainText('ปทุมวัน');
+  await input.fill('Pathum Wan');
+  await expect(results.getByRole('option')).toContainText('1007');
+  await input.press('Enter');
+  await expect(page.locator('.district-preview h2')).toHaveText('ปทุมวัน');
+  await expect(page.locator('.preview-benchmark')).toContainText('ค่าอ้างอิง กทม.');
+  await expect(page.locator('.tray-chips button')).toHaveCount(2);
+  await expect(page.getByLabel('กลุ่มเขต',{exact:true})).toHaveValue('');
+  await expect(page.getByLabel('ตัวชี้วัด',{exact:true})).toHaveValue('transit_coverage');
+  await page.getByRole('button',{name:'ย่อเมนู'}).click();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'ขยายเมนู'})).toBeVisible();
+  await expect(page.locator('.map')).toHaveAttribute('data-rendered-districts','50');
+  await input.fill('1030');
+  await results.getByRole('option',{name:/จตุจักร/}).click();
+  await expect(page.locator('.district-preview h2')).toHaveText('จตุจักร');
+});
+
+test('dashboard keeps zone, totals and rankings in sync across views',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?metric=transit_coverage');
+  const controls=page.getByRole('group',{name:'ไปยังมุมมอง'});
+  await page.getByLabel('กลุ่มเขต',{exact:true}).selectOption('กรุงเทพเหนือ');
+  const data=await (await page.request.get('/api/districts')).json();
+  const north=data.filter((r:any)=>r.zone==='กรุงเทพเหนือ');
+  const sum=(key:string)=>north.reduce((s:number,r:any)=>s+r[key],0);
+  await expect(page.locator('.city-stats strong').nth(1)).toHaveText(Math.round(sum('population_total')/sum('area_km2')).toLocaleString('th-TH'));
+  await controls.getByText('ตาราง').click();
+  await expect(page.locator('tbody tr')).toHaveCount(7);
+  await expect(controls.getByText('ตาราง')).toHaveAttribute('aria-pressed','true');
+  await controls.getByText('อันดับ').click();
+  await expect(page.locator('.city-extra .rank-row')).toHaveCount(7);
+  await controls.getByText('กราฟ').click();
+  await expect(controls.getByText('กราฟ')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.scatter-point')).toHaveCount(7);
+  await page.getByLabel('รีเซ็ตตัวกรอง').click();
+  await expect(page.locator('.scatter-point')).toHaveCount(50);
+  await controls.getByText('แผนที่').click();
+  await expect(page.locator('.map')).toBeInViewport();
+});
+
+test('phone drawer, theme, chart and map controls fit the viewport',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  await page.goto('/');
+  await page.getByLabel('เปิดเมนู').click();
+  await page.getByRole('link',{name:'เขตที่บันทึก'}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page).toHaveURL(/saved/);
+  await page.getByLabel('เปลี่ยนเป็นโหมดมืด').click();
+  await page.getByLabel('เปิดเมนู').click();
+  await page.getByRole('link',{name:'ภาพรวม'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await expect(page.locator('.map')).toHaveAttribute('data-rendered-districts','50');
+  expect(await page.locator('.map-shell').evaluate(el=>el.querySelector('.map-legend')!.getBoundingClientRect().bottom<=el.querySelector('.maplibregl-ctrl-attrib')!.getBoundingClientRect().top)).toBe(true);
+  await page.getByRole('group',{name:'ไปยังมุมมอง'}).getByText('กราฟ').click();
+  await expect(page.locator('.scatter-scroll')).toBeInViewport();
+  expect(await page.locator('.scatter-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

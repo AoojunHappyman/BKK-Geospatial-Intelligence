@@ -18,7 +18,7 @@ try{const value=JSON.parse(localStorage.getItem('bkk-saved-districts')||'[]');if
 const listeners=new Set<()=>void>();
 const notify=()=>listeners.forEach(fn=>fn());
 window.addEventListener('storage',e=>{if(e.key!=='bkk-saved-districts'&&e.key!==null)return;try{const value=JSON.parse(e.newValue||'[]');saved=Array.isArray(value)?value.filter(v=>typeof v==='string'):[];notify();}catch{/* Keep the current valid selection. */}});
-function useSaved(){return useSyncExternalStore(fn=>{listeners.add(fn);return()=>{listeners.delete(fn);};},()=>saved);}
+export function useSaved(){return useSyncExternalStore(fn=>{listeners.add(fn);return()=>{listeners.delete(fn);};},()=>saved);}
 export function SaveButton({id}:{id:string}){
  const ids=useSaved(),active=ids.includes(id);
  return <button className="save-district" aria-label={active?'เลิกบันทึกเขต':'บันทึกเขต'} aria-pressed={active} onClick={()=>{saved=active?saved.filter(v=>v!==id):[...saved,id];try{localStorage.setItem('bkk-saved-districts',JSON.stringify(saved));storageIssue=false;}catch{storageIssue=true;}notify();}}><Heart size={16} fill={active?'currentColor':'none'}/>{active?'บันทึกแล้ว':'บันทึกเขต'}</button>;
